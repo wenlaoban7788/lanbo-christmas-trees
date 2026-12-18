@@ -395,5 +395,9 @@
       if (document.readyState === 'complete') loadApp();
       else window.addEventListener('load', loadApp);
     </script>
-  </body>
+  
+<script>/* 加载优化：手机清晰度封顶，首屏不阻塞 */
+(function(){if(window.innerWidth<720){var od=Object.getOwnPropertyDescriptor(window,'devicePixelRatio');try{Object.defineProperty(window,'devicePixelRatio',{get:function(){return Math.min(od&&od.get?od.get.call(window):1,1.25);}});}catch(e){}}})();
+</script>
+</body>
 </html>
