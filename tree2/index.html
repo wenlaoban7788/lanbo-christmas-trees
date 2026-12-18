@@ -565,7 +565,7 @@ function initThree(){
   GLOW_TEX=makeRadialTexture(128,[[0,'rgba(255,255,255,1)'],[0.22,'rgba(255,248,232,0.62)'],
     [0.52,'rgba(255,226,180,0.16)'],[1,'rgba(255,210,150,0)']]);
   TREE_UNIFORMS={uTime:{value:0},uMorph:{value:0},uAlpha:{value:1},uSizeScale:{value:1},
-    uPixelRatio:{value:Math.min(window.devicePixelRatio||1,IS_MOBILE?1.6:2)}};
+    uPixelRatio:{value:Math.min(window.devicePixelRatio||1,IS_MOBILE?1.25:2)}};
   clock=new THREE.Clock();raycaster=new THREE.Raycaster();mouse=new THREE.Vector2();
   scene=new THREE.Scene();
   scene.background=makeSkyTexture();
@@ -579,7 +579,7 @@ function initThree(){
     var rname=ext?String(renderer.getContext().getParameter(ext.UNMASKED_RENDERER_WEBGL)):'';
     SOFT=/swiftshader|software|llvmpipe/i.test(rname);}catch(e){}
   if(SOFT)CONFIG.particles.count=Math.min(CONFIG.particles.count,12000);
-  renderer.setPixelRatio(SOFT?1:Math.min(window.devicePixelRatio||1,IS_MOBILE?1.6:2));
+  renderer.setPixelRatio(SOFT?1:Math.min(window.devicePixelRatio||1,IS_MOBILE?1.25:2));
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.06;
   $('canvas-container').appendChild(renderer.domElement);
@@ -788,7 +788,7 @@ function setupPointer(){
     camera.updateProjectionMatrix();fitCamera();
     renderer.setSize(window.innerWidth,window.innerHeight);
     if(composer)composer.setSize(window.innerWidth,window.innerHeight);
-    TREE_UNIFORMS.uPixelRatio.value=Math.min(window.devicePixelRatio||1,IS_MOBILE?1.6:2);
+    TREE_UNIFORMS.uPixelRatio.value=Math.min(window.devicePixelRatio||1,IS_MOBILE?1.25:2);
     resizeFireworks();
   });
 }
@@ -875,13 +875,13 @@ function startGesture(){
   .then(function(){
     toast('摄像头开了，正在加载手势识别…',2600);
     if(window.Hands)return null;
-    return loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js');
+    return loadScript('https://registry.npmmirror.com/@mediapipe/hands/0.4.1675469240/files/hands.js').catch(function(){return loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js');});
   })
   .then(function(){
     if(!window.Hands)throw new Error('手势库没加载上');
     if(!handsModel){
       handsModel=new window.Hands({locateFile:function(file){
-        return 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+file;
+        return (window.Hands&&window.__mpJsd?'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/':'https://registry.npmmirror.com/@mediapipe/hands/0.4.1675469240/files/')+file;
       }});
       handsModel.setOptions({maxNumHands:1,modelComplexity:0,
         minDetectionConfidence:0.6,minTrackingConfidence:0.6});
@@ -1057,6 +1057,12 @@ requestAnimationFrame(function(){setTimeout(function(){
   }
 },30);});
 })();
+</script>
+
+<script>
+/* 加载优化：首屏先出树，手势模型空闲后台预加载（国内镜像优先） */
+(function(){function pre(){["https://registry.npmmirror.com/@mediapipe/hands/0.4.1675469240/files/hands.js","https://registry.npmmirror.com/@mediapipe/hands/0.4.1675469240/files/hands_solution_packed_assets_loader.js","https://registry.npmmirror.com/@mediapipe/hands/0.4.1675469240/files/hands_solution_simd_wasm_bin.js","https://registry.npmmirror.com/@mediapipe/hands/0.4.1675469240/files/hands_solution_simd_wasm_bin.wasm","https://registry.npmmirror.com/@mediapipe/hands/0.4.1675469240/files/hand_landmark_lite.tflite"].forEach(function(u){var l=document.createElement('link');l.rel='prefetch';l.href=u;document.head.appendChild(l);});}
+if('requestIdleCallback' in window)requestIdleCallback(pre,{timeout:4000});else setTimeout(pre,2500);})();
 </script>
 </body>
 </html>
