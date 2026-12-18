@@ -160,7 +160,7 @@
   var W = 0, H = 0, DPR = 1;
 
   function resize() {
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    DPR = Math.min(window.devicePixelRatio || 1, window.innerWidth < 480 ? 1.5 : 2);
     W = window.innerWidth; H = window.innerHeight;
     canvas.width = W * DPR; canvas.height = H * DPR;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -213,7 +213,7 @@
   }
   (function buildTree() {
     var cores = navigator.hardwareConcurrency || 4;
-    var N = W < 480 ? 6800 : 11500;
+    var N = W < 480 ? 4200 : 11500;
     if (cores <= 4) N = Math.floor(N * 0.78);
     for (var i = 0; i < N; i++) {
       var t = Math.pow(Math.random(), 0.66);
@@ -732,12 +732,36 @@
   var camStream = null, hands = null, camRunning = false, sending = false;
   var gestureStreak = { name: "", n: 0 }, pinchCooldown = 0;
 
+  var MP_BASES = [
+    "https://registry.npmmirror.com/@mediapipe/hands/0.4.1675469240/files/",
+    "https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/"
+  ];
+  var mpBase = MP_BASES[0], mpPromise = null;
   function loadScript(src) {
     return new Promise(function (res, rej) {
       var s = document.createElement("script"); s.src = src;
       s.onload = res; s.onerror = rej; document.head.appendChild(s);
     });
   }
+  function loadHandsLib() {
+    if (window.Hands) return Promise.resolve();
+    if (mpPromise) return mpPromise;
+    mpPromise = loadScript(MP_BASES[0] + "hands.js").then(function(){ mpBase = MP_BASES[0]; })
+      .catch(function(){ return loadScript(MP_BASES[1] + "hands.js").then(function(){ mpBase = MP_BASES[1]; }); });
+    return mpPromise;
+  }
+  /* background preload after first paint: tree shows first, gesture lib warms up idle */
+  function preloadHands() {
+    loadHandsLib().then(function(){
+      ["hands_solution_packed_assets_loader.js","hands_solution_simd_wasm_bin.js",
+       "hands_solution_simd_wasm_bin.wasm","hand_landmark_lite.tflite"].forEach(function(f){
+        var l = document.createElement("link"); l.rel = "prefetch"; l.href = mpBase + f;
+        document.head.appendChild(l);
+      });
+    }).catch(function(){});
+  }
+  if ("requestIdleCallback" in window) requestIdleCallback(preloadHands, { timeout: 4000 });
+  else setTimeout(preloadHands, 2500);
   function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
   function onResults(res) {
     var lm = res.multiHandLandmarks && res.multiHandLandmarks[0];
@@ -786,7 +810,7 @@
   }
   function startCamera() {
     if (camRunning) return;
-    camBtn.textContent = "打开摄像头…";
+    camBtn.textContent = window.Hands ? "打开摄像头…" : "手势加载中…先触摸玩";
     statusEl.textContent = "正在打开摄像头，画面只在本机识别手势，不上传";
     var streamP = navigator.mediaDevices && navigator.mediaDevices.getUserMedia
       ? navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 480 }, height: { ideal: 640 } }, audio: false })
@@ -795,12 +819,11 @@
       camStream = stream; video.srcObject = stream;
       return video.play();
     }).then(function () {
-      if (window.Hands) return null;
-      return loadScript("https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js");
+      return loadHandsLib();
     }).then(function () {
       if (!hands) {
         hands = new window.Hands({ locateFile: function (f) {
-          return "https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/" + f;
+          return mpBase + f;
         }});
         hands.setOptions({ maxNumHands: 1, modelComplexity: 0,
           minDetectionConfidence: 0.5, minTrackingConfidence: 0.4 });
